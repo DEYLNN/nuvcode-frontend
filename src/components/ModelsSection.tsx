@@ -46,7 +46,27 @@ export default function ModelsSection({ providers, models, onToggleModel }: Prop
     ? { id: 'combo', name: 'combo', display_name: 'Combos', type: 'apikey', color: '#a855f7', icon_name: '', total_keys: 1, active_keys: 1, locked_keys: 0, model_count: comboModels.length, oauth_flow: null }
     : null
 
-  const allProviders = comboProvider ? [...(providers ?? []), comboProvider] : (providers ?? [])
+  const virtualProvider = (id: string) => id === 'combo' || id.startsWith('devora · ')
+  const workspaceProviders: ProviderMeta[] = Object.keys(models)
+    .filter(id => id.startsWith('devora · '))
+    .map(id => ({
+      id,
+      name: id,
+      display_name: id,
+      type: 'apikey',
+      color: '#ff3d81',
+      icon_name: '',
+      total_keys: 0,
+      active_keys: 0,
+      locked_keys: 0,
+      model_count: models[id]?.length ?? 0,
+      oauth_flow: null,
+    }))
+  const allProviders = [
+    ...(providers ?? []).filter(p => p.id !== 'devora'),
+    ...(comboProvider ? [comboProvider] : []),
+    ...workspaceProviders,
+  ]
 
   const grouped = allProviders?.reduce((acc, p) => {
     const cat = (p.type || 'apikey') as Category
@@ -100,7 +120,7 @@ export default function ModelsSection({ providers, models, onToggleModel }: Prop
               <div className="h-px flex-1 bg-muted" />
             </div>
             <div className="space-y-3">
-              {provs.filter(p => p.id === 'combo' || p.total_keys > 0 || p.type === 'manual').map(p => {
+              {provs.filter(p => virtualProvider(p.id) || p.total_keys > 0 || p.type === 'manual').map(p => {
                 const pm = models[p.id]
                 const filtered = pm ? filter(pm) : null
                 // Hide provider entirely when a filter is active and nothing matches.
@@ -113,7 +133,7 @@ export default function ModelsSection({ providers, models, onToggleModel }: Prop
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border-2 border-line"
                           style={{ background: `${p.color}20` }}>
-                          {p.id === 'combo' ? (
+                          {virtualProvider(p.id) ? (
                             <span className="text-[10px] font-bold text-accent-text">⚡</span>
                           ) : p.icon_name ? <img src={iconUrl(p.icon_name)} alt="" className="w-4 h-4 object-contain" /> : <span className="text-[9px] font-bold" style={{ color: p.color }}>{p.id.charAt(0).toUpperCase()}</span>}
                         </div>

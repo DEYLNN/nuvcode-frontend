@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
 
@@ -20,6 +20,13 @@ const sections = [
       { path: '/admin/quota', label: 'Quota', icon: 'M4 19h16M4 15h16M4 11h16M4 7h16' },
       { path: '/admin/logs', label: 'Logs', icon: 'M4 16v4h4l10-10-4-4L4 16zm14-10l-4-4 2-2a1 1 0 011.414 0l2.586 2.586A1 1 0 0120 4l-2 2z' },
       { path: '/admin/combos', label: 'Combos', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4' },
+    ],
+  },
+  {
+    label: 'Devora',
+    items: [
+      { path: '/admin/devora', label: 'Model Routing', icon: 'M12 2 2 7l10 5 10-5-10-5Zm0 9v11M2 17l10 5 10-5M2 12l10 5 10-5' },
+      { path: '/admin/devora/usage', label: 'Router Telemetry', icon: 'M3 3v18h18M7 14l4-4 4 4 6-7' },
     ],
   },
   {
@@ -49,6 +56,22 @@ export default function Layout() {
   const loc = useLocation()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const desktopNavRef = useRef<HTMLElement | null>(null)
+
+  // The sidebar list is taller than the viewport on short screens, so the active
+  // section can sit below the fold. Scroll it into view whenever the route
+  // changes — otherwise a user landing on /admin/devora sees no highlight at all.
+  useEffect(() => {
+    const nav = desktopNavRef.current
+    if (!nav) return
+    const active = nav.querySelector<HTMLElement>('.nav-item-active')
+    if (!active) return
+    const navRect = nav.getBoundingClientRect()
+    const itemRect = active.getBoundingClientRect()
+    if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+      nav.scrollTo({ top: active.offsetTop - nav.clientHeight / 2 + active.clientHeight / 2, behavior: 'smooth' })
+    }
+  }, [loc.pathname])
 
   const handleLogout = () => {
     localStorage.removeItem('token')
@@ -56,8 +79,8 @@ export default function Layout() {
   }
 
   const isActive = (path: string) =>
-    path === '/admin'
-      ? loc.pathname === '/admin'
+    path === '/admin' || path === '/admin/devora'
+      ? loc.pathname === path
       : loc.pathname.startsWith(path)
 
   const activeLabel =
@@ -127,7 +150,7 @@ export default function Layout() {
           <span className="heading-brutal text-xl text-ink">NUVCODE</span>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-4 py-2 space-y-6">
+        <nav ref={desktopNavRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-2 space-y-6">
           <NavLinks />
         </nav>
 
@@ -188,7 +211,7 @@ export default function Layout() {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
+        <nav className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-6">
           <NavLinks onNavigate={() => setMobileOpen(false)} />
         </nav>
 

@@ -280,3 +280,32 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
 }
+
+/* ===== Static panel =====
+   Like `.brutal-card` but it does NOT lift or grow its shadow on hover. Use for
+   read-only surfaces (metric tiles, route cards, tables) where a hover lift makes
+   the grid look like it is jumping around while the cursor crosses the page.
+   Only real controls should move. */
+.panel-brutal {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 3px 3px 0px 0px var(--shadow);
+}
+
+@media (min-width: 640px) {
+  .panel-brutal {
+    box-shadow: 5px 5px 0px 0px var(--shadow);
+  }
+}
+
+/* Hairline divider that matches the neubrutal border weight without shouting. */
+.panel-divide > * + * {
+  border-top: 2px solid var(--line);
+}
+
+/* Tabular figures so token/latency columns line up across rows. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}

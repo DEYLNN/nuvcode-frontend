@@ -11,6 +11,7 @@ interface Combo {
   tiers: string[]
   is_active: boolean
   min_context: number
+  workspace?: string
   created_at: string
   updated_at: string
 }
@@ -30,7 +31,16 @@ function fmtCtx(n?: number | null): string {
   return String(n)
 }
 
-export default function Combos() {
+interface CombosPageProps {
+  /** Which segment this page manages. Combos are partitioned by workspace. */
+  workspace?: string
+  /** Page heading, e.g. "COMBOS" or "DEVORA WORKSPACE". */
+  title?: string
+  /** Short subtitle shown under the heading. */
+  subtitle?: string
+}
+
+export default function Combos({ workspace = 'main', title = 'COMBOS', subtitle }: CombosPageProps = {}) {
   const [combos, setCombos] = useState<Combo[]>([])
   const [providers, setProviders] = useState<ProviderMeta[]>([])
   const [allModels, setAllModels] = useState<AllModels>({})
@@ -52,7 +62,7 @@ export default function Combos() {
   }
 
   const load = () => {
-    apiFetch('/combos').then(r => r.json()).then(setCombos).catch(console.error)
+    apiFetch(`/combos?workspace=${encodeURIComponent(workspace)}`).then(r => r.json()).then(setCombos).catch(console.error)
     apiFetch('/providers').then(r => r.json()).then(setProviders).catch(console.error)
     // Load the model catalogue up front so ctx is available on the cards and in
     // the edit modal without waiting for the picker to be opened.
@@ -72,7 +82,7 @@ export default function Combos() {
     if (!newName.trim() || selectedModels.length === 0) return
     setCreating(true)
     try {
-      const body = { name: newName.trim(), strategy, tiers: selectedModels }
+      const body = { name: newName.trim(), strategy, tiers: selectedModels, workspace }
       const url = editingId ? `/combos/${editingId}` : '/combos'
       const res = await apiFetch(url, {
         method: 'POST',
@@ -147,8 +157,10 @@ export default function Combos() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="heading-brutal text-3xl uppercase tracking-tight">COMBOS</h1>
-          <p className="text-lg font-medium text-subtext">{combos.length} combos{search && ` · ${filteredCombos.length} matching`}</p>
+          <h1 className="heading-brutal text-3xl uppercase tracking-tight">{title}</h1>
+          <p className="text-lg font-medium text-subtext">
+            {subtitle ? `${subtitle} · ` : ''}{combos.length} combos{search && ` · ${filteredCombos.length} matching`}
+          </p>
         </div>
         <button onClick={() => {
           setEditingId(null); setNewName(''); setStrategy('fallback'); setSelectedModels([]); setShowCreate(true)
