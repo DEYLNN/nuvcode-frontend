@@ -24,6 +24,7 @@ const SCHEMAS: Record<SchemaKey, ImportField[] | string> = {
   'fsn:apikey': 'ocf:apikey',
   'bb:apikey': 'ocf:apikey',
   'orc:ocf': 'ocf:apikey',
+  'boz:apikey': 'ocf:apikey',
 
   // ── Remaining API-key providers (simple Bearer token, same shape) ──
   'agr:apikey': 'ocf:apikey',
