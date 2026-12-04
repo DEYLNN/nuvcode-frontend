@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiFetch } from '../api'
 
 interface DevoraUsageSummary {
@@ -53,6 +53,9 @@ type Tab = 'routes' | 'attempts'
 
 const ATTEMPTS_PAGE = 20
 
+/** Live telemetry refresh cadence while the stream is running. */
+const LIVE_POLL_MS = 3000
+
 const numberFormat = new Intl.NumberFormat('en-US')
 const clockFormat = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const stampFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -97,18 +100,16 @@ function rateColor(rate: number) {
   return 'var(--danger-text)'
 }
 
-const PROVIDER_LABELS: Record<string, string> = {
-  bjt: 'Bajingan',
-  pkt: 'Packet',
-  sop: 'SophNet',
-  cra: 'Ciora',
-  cbai: 'CodeBuddy',
-  am: 'Am',
-}
-
+/**
+ * Providers are always rendered by their id (`bjt`, `sop`, `pkt`, …), never a
+ * display name — mixing "Bajingan"/"SophNet" with raw ids made the same column
+ * read inconsistently. `provider_id` can arrive as `provider/model` on some
+ * usage rows, so only the prefix before the slash is the provider.
+ */
 function providerLabel(id: string | null) {
-  if (!id) return 'Unknown'
-  return PROVIDER_LABELS[id] ?? PROVIDER_LABELS[id.split('/')[0] ?? ''] ?? id
+  if (!id) return 'unknown'
+  const slash = id.indexOf('/')
+  return slash >= 0 ? id.slice(0, slash) : id
 }
 
 /** `bjt/ernie-5.5-flash-preview` -> `ernie-5.5-flash-preview`. */
@@ -205,8 +206,20 @@ export default function DevoraUsage() {
   const [onlyFailures, setOnlyFailures] = useState(false)
   const [tab, setTab] = useState<Tab>('routes')
   const [limit, setLimit] = useState(ATTEMPTS_PAGE)
+  // Telemetry streams by default; the toggle only stops the polling loop, the
+  // last payload stays on screen so pausing never blanks the page.
+  const [live, setLive] = useState(true)
+
+  // Realtime polling: every tick re-fetches in the background. `busyRef` is set
+  // synchronously around each fetch so a slow backend can never stack
+  // overlapping requests, and because it is a ref the interval effect below
+  // never restarts mid-cycle. Pausing clears the timer (last payload stays on
+  // screen); resuming restarts it so the next poll fires after one interval.
+  const busyRef = useRef(false)
 
   const load = useCallback(async (refresh = false) => {
+    if (busyRef.current) return
+    busyRef.current = true
     if (refresh) setRefreshing(true)
     setError('')
     try {
@@ -221,12 +234,19 @@ export default function DevoraUsage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load Devora usage')
     } finally {
+      busyRef.current = false
       setLoading(false)
       setRefreshing(false)
     }
   }, [])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!live) return
+    const timer = window.setInterval(() => { void load(true) }, LIVE_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [live, load])
 
   const needle = query.trim().toLowerCase()
 
@@ -284,22 +304,50 @@ export default function DevoraUsage() {
           </h1>
         </div>
 
-        {/* Spans the row on mobile so the Sync control stays on the right edge
+        {/* Spans the row on mobile so the Live control stays on the right edge
             instead of hugging the left under the title. */}
         <div className="flex w-full items-center justify-between gap-3 lg:w-auto lg:justify-end">
           <div className="text-right">
-            <div className="text-[10px] uppercase tracking-[0.1em] text-subtext">Last sync</div>
+            <div className="flex items-center justify-end gap-1.5 text-[10px] uppercase tracking-[0.1em] text-subtext">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  live
+                    ? refreshing
+                      ? 'bg-success-text animate-pulse'
+                      : 'bg-success-text'
+                    : 'bg-warning-text'
+                }`}
+                aria-hidden="true"
+              />
+              {live ? (refreshing ? 'Syncing' : 'Live') : 'Paused'}
+            </div>
             <div className="font-mono text-[12px] tabular-nums text-ink">{syncedAt ? formatClock(syncedAt) : '—'}</div>
           </div>
           <button
-            onClick={() => void load(true)}
-            disabled={loading || refreshing}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line/30 bg-surface px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-muted disabled:cursor-wait disabled:opacity-55"
+            onClick={() => setLive(value => !value)}
+            aria-pressed={!live}
+            title={live ? 'Stop live telemetry' : 'Resume live telemetry'}
+            className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-4 text-[13px] font-semibold transition-colors ${
+              live
+                ? 'border-line/30 bg-surface text-ink hover:bg-muted'
+                : 'border-warning/40 bg-warning/10 text-warning-text hover:bg-warning/15'
+            }`}
           >
-            <svg className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M16.4 8A6.5 6.5 0 0 0 4.6 5.7L3 7.2M3.5 3.5v3.9h3.9M3.6 12A6.5 6.5 0 0 0 15.4 14.3L17 12.8m-.5 3.7v-3.9h-3.9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            {refreshing ? 'Syncing' : 'Sync'}
+            {live ? (
+              <>
+                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M7.2 4.8v10.4M12.8 4.8v10.4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                </svg>
+                Pause
+              </>
+            ) : (
+              <>
+                <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M7 4.6v10.8a.6.6 0 0 0 .92.5l8.2-5.4a.6.6 0 0 0 0-1L7.92 4.1A.6.6 0 0 0 7 4.6Z" fill="currentColor" />
+                </svg>
+                Resume
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -307,7 +355,7 @@ export default function DevoraUsage() {
       {error && (
         <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3">
           <span className="text-[13px] text-ink">{error}</span>
-          <button onClick={() => void load()} className="min-h-8 rounded-md border border-line/25 bg-surface px-3 text-xs font-semibold text-ink hover:bg-muted">Retry</button>
+          <button onClick={() => void load(true)} className="min-h-8 rounded-md border border-line/25 bg-surface px-3 text-xs font-semibold text-ink hover:bg-muted">Retry</button>
         </div>
       )}
 
