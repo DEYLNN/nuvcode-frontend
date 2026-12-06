@@ -43,6 +43,8 @@ const SCHEMAS: Record<SchemaKey, ImportField[] | string> = {
   'three:apikey': 'ocf:apikey',
   'verb:apikey': 'ocf:apikey',
   'zb:apikey': 'ocf:apikey',
+  'clp:apikey': 'ocf:apikey',
+  'frp:apikey': 'ocf:apikey',
 
   // ── Manual providers (structured JSON key) ──
   'cf:apikey': [
