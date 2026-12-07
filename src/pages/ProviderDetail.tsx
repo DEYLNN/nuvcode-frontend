@@ -2,6 +2,7 @@ import Modal from '../components/Modal'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import OAuthConnectModal from '../components/OAuthConnectModal'
+import ProviderProxySwitch from '../components/ProviderProxySwitch'
 import { useProviderDetail } from '../hooks/useProviderDetail'
 import { iconUrl, deleteCustomProvider, addCustomModelForProvider, removeCustomModelForProvider, listCustomModels } from '../api'
 
@@ -335,6 +336,11 @@ export default function ProviderDetail() {
           </div>
         </SectionCard>
       )}
+
+      {/* ─── PROXY SWITCH ─── */}
+      <SectionCard accent={C.warning} title="Proxy" count={undefined}>
+        <ProviderProxySwitch providerId={data.id} accent={C.warning} />
+      </SectionCard>
 
       {/* ─── MODELS ─── */}
       <SectionCard

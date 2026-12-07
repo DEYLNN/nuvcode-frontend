@@ -13,6 +13,7 @@ import AuthFiles from './pages/AuthFiles'
 import Logs from './pages/Logs'
 import Playground from './pages/Playground'
 import Combos from './pages/Combos'
+import Proxies from './pages/Proxies'
 import DevoraWorkspace from './pages/DevoraWorkspace'
 import DevoraUsage from './pages/DevoraUsage'
 import UnslothDetail from './pages/unsloth/UnslothDetail'
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/admin/logs" element={<Logs />} />
             <Route path="/admin/playground" element={<Playground />} />
             <Route path="/admin/combos" element={<Combos />} />
+            <Route path="/admin/proxies" element={<Proxies />} />
             <Route path="/admin/devora/usage" element={<DevoraUsage />} />
             <Route path="/admin/devora" element={<DevoraWorkspace />} />
           </Route>

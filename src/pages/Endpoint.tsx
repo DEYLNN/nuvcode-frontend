@@ -26,6 +26,7 @@ const SECTION_COLORS = {
   tokensaver:{ bg: '#c8a2ff', label: 'TOKEN_SAVER' },
   gateway:   { bg: '#ff3d81', label: 'GATEWAY_KEYS' },
   injection: { bg: '#ffd23f', label: 'KEY_INJECTION' },
+  proxies:   { bg: '#ff9f43', label: 'PROXIES' },
 } as const
 
 /* Which text colour to use on a pill whose background comes from a runtime colour:
@@ -499,6 +500,33 @@ curl -X POST {base}/admin/api/injection/bulk-delete \\
               <span className="text-[10px] mono-brutal text-subtext uppercase tracking-wider font-bold">Docs</span>
               <CodeBlock color="var(--subtext)">{gatewayUrl ? gatewayUrl.replace(/\/v1$/, '') : 'http://IP:PORT'}/admin/api/docs/key-injection</CodeBlock>
             </div>
+          </div>
+        </SectionCard>
+
+        {/* ─── PROXIES ─── */}
+        <SectionCard color={SECTION_COLORS.proxies.bg} title="PROXIES" badge="GET /v1/proxies">
+          <div className="space-y-4">
+            <div>
+              <span className="text-[10px] mono-brutal text-subtext uppercase tracking-wider font-bold">Endpoint</span>
+              <CodeBlock>{gatewayUrl ? gatewayUrl.replace(/\/v1$/, '') : 'http://IP:PORT'}/v1/proxies</CodeBlock>
+            </div>
+            <div>
+              <span className="text-[10px] mono-brutal text-subtext uppercase tracking-wider font-bold">curl</span>
+              <CodeBlock color="var(--primary-text)">{`curl -H "Authorization: Bearer ***" \\
+  "{base}/v1/proxies?limit=20&offset=0&order=created"`}</CodeBlock>
+            </div>
+            <div>
+              <span className="text-[10px] mono-brutal text-subtext uppercase tracking-wider font-bold">Response</span>
+              <CodeBlock color="var(--success-text)">{`{"object":"list","total":44,"limit":20,"offset":0,
+ "data":[{"id":"px_…","scheme":"https","host":"…","port":7131,
+          "username":"…","password":"…","url":"https://…:7131",
+          "latency_ms":1358,"success_rate":100.0,"created_at":"…"}]}`}</CodeBlock>
+            </div>
+            <p className="text-[10px] mono-brutal text-subtext">
+              Only active proxies. <code>limit</code> 1–500 (default 20), <code>offset</code>,{' '}
+              <code>order</code>: <code>created</code> | <code>latency</code> | <code>success</code> | <code>random</code>,{' '}
+              <code>scheme</code>: <code>http</code> | <code>https</code> | <code>socks5</code> | <code>socks5h</code>.
+            </p>
           </div>
         </SectionCard>
       </div>

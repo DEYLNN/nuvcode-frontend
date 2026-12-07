@@ -24,4 +24,7 @@ export { getAuthFiles, getKeysStats, dedupeKeys } from './auth-files'
 // Unsloth
 export { listUnslothModels, getUnslothModel, createUnslothModel, updateUnslothModel, deleteUnslothModel } from './unsloth'
 export type { UnslothModel } from './unsloth'
+// Proxies
+export { listProxies, createProxies, deleteProxy, deleteProxies, updateProxy, testProxy, parseProxyLines } from './proxies'
+export type { ProxyEntry, ParsedProxy, ProxyScheme } from './proxies'
 
