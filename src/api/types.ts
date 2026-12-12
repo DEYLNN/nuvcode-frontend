@@ -35,6 +35,7 @@ export interface ProviderDetail extends ProviderMeta {
   capabilities: string[]
   base_url?: string
   validate_url?: string
+  uncensored?: boolean
 }
 
 export interface ModelInfo {

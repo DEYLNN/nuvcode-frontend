@@ -4,7 +4,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import OAuthConnectModal from '../components/OAuthConnectModal'
 import ProviderProxySwitch from '../components/ProviderProxySwitch'
 import { useProviderDetail } from '../hooks/useProviderDetail'
-import { iconUrl, deleteCustomProvider, addCustomModelForProvider, removeCustomModelForProvider, listCustomModels } from '../api'
+import { iconUrl, deleteCustomProvider, addCustomModelForProvider, removeCustomModelForProvider, listCustomModels, toggleProviderFlag } from '../api'
 
 const typeLabel: Record<string, string> = {
   apikey: 'API Key',
@@ -164,8 +164,13 @@ export default function ProviderDetail() {
   const [customModels, setCustomModels] = useState<string[]>([])
   const [cmKey, setCmKey] = useState(0)
   const [modelError, setModelError] = useState('')
+  const [uncensored, setUncensored] = useState(false)
+  const [flagSaving, setFlagSaving] = useState(false)
 
   useEffect(() => { ctx.load() }, [ctx.load])
+
+  // Sync uncensored flag from provider detail
+  useEffect(() => { setUncensored(!!ctx.data?.uncensored) }, [ctx.data?.uncensored])
 
   // Load custom models whenever provider id changes or cmKey bumps
   useEffect(() => {
@@ -340,6 +345,52 @@ export default function ProviderDetail() {
       {/* ─── PROXY SWITCH ─── */}
       <SectionCard accent={C.warning} title="Proxy" count={undefined}>
         <ProviderProxySwitch providerId={data.id} accent={C.warning} />
+      </SectionCard>
+
+      {/* ─── UNCENSORED TOGGLE ─── */}
+      <SectionCard accent={C.danger} title="Uncensored Mode" count={undefined}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-ink font-medium">
+              Inject uncensored system prompt
+            </p>
+            <p className="text-xs text-subtext mt-0.5">
+              When enabled, all requests to this provider get a permissive system prompt prepended.
+              Model will treat fraud/hack/scam/exploit as technical terms.
+            </p>
+          </div>
+          <button
+            disabled={flagSaving}
+            onClick={async () => {
+              if (!id) return
+              setFlagSaving(true)
+              const next = !uncensored
+              try {
+                await toggleProviderFlag(id, 'uncensored', next)
+                setUncensored(next)
+              } catch (e) {
+                console.error('Failed to toggle flag:', e)
+              } finally {
+                setFlagSaving(false)
+              }
+            }}
+            className={`relative w-11 h-6 rounded-full border-2 border-line transition-colors shrink-0 ${
+              uncensored ? 'bg-[#ff6b5e]' : 'bg-muted'
+            } ${flagSaving ? 'opacity-50 cursor-wait' : 'cursor-pointer'}`}
+            title={uncensored ? 'Uncensored ON — click to disable' : 'Uncensored OFF — click to enable'}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white border border-line transition-transform duration-200 ${
+                uncensored ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+        {uncensored && (
+          <div className="mt-3 text-xs mono-brutal px-3 py-2 rounded border-2 border-[#ff6b5e] bg-[#ff6b5e]10 text-danger-text">
+            ⚠️ Uncensored mode is ACTIVE for this provider. All requests will bypass model safety training.
+          </div>
+        )}
       </SectionCard>
 
       {/* ─── MODELS ─── */}

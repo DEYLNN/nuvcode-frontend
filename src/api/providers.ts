@@ -33,3 +33,12 @@ export const removeCustomModelForProvider = (id: string, modelId: string) =>
   fetcher<{ ok: boolean }>(`/providers/${id}/custom-models/${encodeURIComponent(modelId)}`, {
     method: 'DELETE',
   })
+
+// Provider flags — per-provider feature toggles
+export const getProviderFlags = (id: string) =>
+  fetcher<{ provider_id: string; flags: { flag: string; enabled: boolean }[] }>(`/providers/${id}/flags`)
+
+export const toggleProviderFlag = (id: string, flag: string, enabled: boolean) =>
+  fetcher<{ provider_id: string; flag: string; enabled: boolean; message: string }>(`/providers/${id}/flags`, {
+    method: 'POST', body: JSON.stringify({ flag, enabled }),
+  })
