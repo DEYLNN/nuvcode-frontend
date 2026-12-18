@@ -520,12 +520,12 @@ export default function DevoraUsage() {
           <EmptyState filtered={filtering} title="No attempts recorded" body={onlyFailures ? 'Nothing failed in the captured window.' : 'Attempts appear here as soon as Devora routes are called.'} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left">
+            <table className="w-max min-w-full border-collapse text-left">
               <thead>
                 <tr className="text-[10px] uppercase tracking-[0.09em] text-subtext">
-                  <th className="border-b border-line/15 px-4 py-2.5 font-semibold">When</th>
-                  <th className="border-b border-line/15 px-4 py-2.5 font-semibold">Devora model</th>
-                  <th className="border-b border-line/15 px-4 py-2.5 font-semibold">Served by</th>
+                  <th className="whitespace-nowrap border-b border-line/15 px-4 py-2.5 font-semibold">When</th>
+                  <th className="whitespace-nowrap border-b border-line/15 px-4 py-2.5 font-semibold">Devora model</th>
+                  <th className="whitespace-nowrap border-b border-line/15 px-4 py-2.5 font-semibold">Served by</th>
                   <th className="border-b border-line/15 px-4 py-2.5 text-right font-semibold">Latency</th>
                   <th className="border-b border-line/15 px-4 py-2.5 text-right font-semibold">TTFT</th>
                   <th className="border-b border-line/15 px-4 py-2.5 text-right font-semibold">Tokens</th>
@@ -540,17 +540,17 @@ export default function DevoraUsage() {
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] tabular-nums text-subtext" title={formatStamp(attempt.created_at)}>
                         {formatClock(attempt.created_at)}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="whitespace-nowrap px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           {node && <NodeChip>{node}</NodeChip>}
-                          <span className="min-w-0 truncate font-mono text-[12px] font-medium text-ink">{alias}</span>
+                          <span className="font-mono text-[12px] font-medium text-ink">{alias}</span>
                         </div>
                       </td>
-                      <td className="max-w-[320px] px-4 py-2.5">
-                        <div className="flex items-center gap-2">
+                      <td className="px-4 py-2.5">
+                        <div className="flex w-max items-center gap-2">
                           <Outcome status={attempt.status} code={attempt.status_code} />
                           <ProviderChip id={attempt.provider_id} />
-                          <code className="min-w-0 truncate font-mono text-[11px] text-subtext">{modelLabel(attempt)}</code>
+                          <code className="whitespace-nowrap font-mono text-[11px] text-subtext">{modelLabel(attempt)}</code>
                         </div>
                         {failed && attempt.error_message && (
                           <div className="mt-1 truncate text-[10px] leading-snug text-danger-text/90" title={attempt.error_message}>{attempt.error_message}</div>
