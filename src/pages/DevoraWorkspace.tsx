@@ -11,6 +11,7 @@ interface ComboRoute {
   workspace: string
   node: string | null
   alias: string | null
+  use_backup: boolean
   created_at: string
   updated_at: string
 }
@@ -43,6 +44,9 @@ export default function DevoraWorkspace() {
   const [routes, setRoutes] = useState<ComboRoute[]>([])
   const [catalog, setCatalog] = useState<ModelCatalog>({})
   const [workspaceNodes, setWorkspaceNodes] = useState<WorkspaceNode[]>([])
+  const [backupTiers, setBackupTiers] = useState<string[]>([])
+  const [backupSearch, setBackupSearch] = useState('')
+  const [backupSaving, setBackupSaving] = useState(false)
   const [creatingNode, setCreatingNode] = useState(false)
   const [nodeDraft, setNodeDraft] = useState('')
   const [loading, setLoading] = useState(true)
@@ -62,16 +66,18 @@ export default function DevoraWorkspace() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [routeResponse, modelResponse, nodeResponse] = await Promise.all([
+      const [routeResponse, modelResponse, nodeResponse, backupResponse] = await Promise.all([
         apiFetch('/combos?workspace=devora'),
         apiFetch('/models/all'),
         apiFetch('/workspace-nodes?workspace=devora'),
+        apiFetch('/workspace-backup'),
       ])
-      if (!routeResponse.ok || !modelResponse.ok || !nodeResponse.ok) throw new Error('Could not load Devora routes')
-      const [routeData, modelData, nodeData] = await Promise.all([routeResponse.json(), modelResponse.json(), nodeResponse.json()])
+      if (!routeResponse.ok || !modelResponse.ok || !nodeResponse.ok || !backupResponse.ok) throw new Error('Could not load Devora routes')
+      const [routeData, modelData, nodeData, backupData] = await Promise.all([routeResponse.json(), modelResponse.json(), nodeResponse.json(), backupResponse.json()])
       setRoutes(routeData)
       setCatalog(modelData)
       setWorkspaceNodes(nodeData)
+      setBackupTiers(Array.isArray(backupData.tiers) ? backupData.tiers : [])
       setSelectedNode(current => {
         const ids = (nodeData as WorkspaceNode[]).map(n => n.node).sort()
         return current && ids.includes(current) ? current : ids[0] ?? null
@@ -200,6 +206,7 @@ export default function DevoraWorkspace() {
           workspace: 'devora',
           strategy,
           tiers: selectedTiers,
+          use_backup: editing?.use_backup ?? true,
         }),
       })
       const data = await response.json()
@@ -212,6 +219,45 @@ export default function DevoraWorkspace() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const saveBackup = async (next: string[]) => {
+    setBackupSaving(true)
+    setError('')
+    try {
+      const response = await apiFetch('/workspace-backup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tiers: next }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save backup models')
+      setBackupTiers(data.tiers)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save backup models')
+    } finally { setBackupSaving(false) }
+  }
+
+  const toggleBackupTier = (id: string) => {
+    const next = backupTiers.includes(id) ? backupTiers.filter(x => x !== id) : [...backupTiers, id]
+    void saveBackup(next)
+  }
+
+  const moveBackupTier = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction
+    if (nextIndex < 0 || nextIndex >= backupTiers.length) return
+    const next = [...backupTiers]
+    ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+    void saveBackup(next)
+  }
+
+  const toggleRouteBackup = async (route: ComboRoute) => {
+    const response = await apiFetch(`/combos/${route.id}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: route.name, alias: route.alias, node: route.node, workspace: 'devora', strategy: route.strategy, tiers: route.tiers, use_backup: !route.use_backup }),
+    })
+    const data = await response.json()
+    if (!response.ok || !data.ok) { setError(data.error || 'Could not update backup setting'); return }
+    await load()
   }
 
   const deleteRoute = async (route: ComboRoute) => {
@@ -259,7 +305,8 @@ export default function DevoraWorkspace() {
       {error && !dialogOpen && <div className="brutal-card border-danger-text px-4 py-3 text-sm text-danger-text">{error}</div>}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
-        <aside className="brutal-card h-fit p-3">
+        <aside className="space-y-4">
+          <section className="brutal-card h-fit p-3">
           <div className="flex items-center justify-between px-2 pb-3">
             <span className="mono-brutal text-[10px] uppercase tracking-widest font-bold text-subtext">Nodes</span>
             <span className="mono-brutal text-[10px] text-subtext">{nodes.length}</span>
@@ -279,6 +326,15 @@ export default function DevoraWorkspace() {
             {legacyRoutes.length > 0 && <button onClick={() => setSelectedNode(null)} className={`mt-2 flex w-full items-center justify-between rounded-lg border-2 px-3 py-2.5 text-left ${selectedNode === null ? 'border-line bg-muted text-ink' : 'border-transparent text-subtext hover:bg-muted'}`}><span>Unassigned</span><span className="mono-brutal text-[10px]">{legacyRoutes.length}</span></button>}
             {nodes.length === 0 && <p className="px-2 py-4 text-xs text-subtext">No nodes yet. Create a node and add its first model ID.</p>}
           </div>
+          </section>
+          <section className="brutal-card overflow-hidden">
+            <div className="border-b-2 border-line px-3 py-3"><div className="mono-brutal text-[10px] uppercase tracking-widest font-bold text-ink">Global backup</div><p className="mt-1 text-[10px] text-subtext">Fallback ladder after a route’s primary tiers fail. Shared by Devora routes with backup enabled.</p></div>
+            <div className="space-y-2 p-3">
+              {backupTiers.length === 0 ? <p className="text-xs text-subtext">No backup models selected.</p> : backupTiers.map((tier, i) => <div key={tier} className="flex items-center gap-2 rounded border border-line bg-muted px-2 py-2"><span className="w-7 mono-brutal text-[10px] font-bold text-primary-text">B{i+1}</span><span className="min-w-0 flex-1 truncate mono-brutal text-[10px] text-ink">{tier}</span><button disabled={i===0||backupSaving} onClick={()=>moveBackupTier(i,-1)} aria-label="Move backup up" className="px-1 text-ink disabled:opacity-30">↑</button><button disabled={i===backupTiers.length-1||backupSaving} onClick={()=>moveBackupTier(i,1)} aria-label="Move backup down" className="px-1 text-ink disabled:opacity-30">↓</button><button disabled={backupSaving} onClick={()=>toggleBackupTier(tier)} aria-label={`Remove ${tier} from backups`} className="px-1 text-danger-text">×</button></div>)}
+              <input value={backupSearch} onChange={e=>setBackupSearch(e.target.value)} placeholder="Search backup model…" className="w-full rounded border-2 border-line bg-surface px-2.5 py-2 text-xs text-ink" />
+              <div className="max-h-56 space-y-1 overflow-y-auto">{models.filter(m=>!backupTiers.includes(m.id)&&(!backupSearch||m.id.toLowerCase().includes(backupSearch.toLowerCase()))).slice(0,80).map(m=><button key={m.id} disabled={backupSaving} onClick={()=>toggleBackupTier(m.id)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50"><span className="mono-brutal text-primary-text">+</span><span className="min-w-0 flex-1 truncate mono-brutal text-[9px] text-ink">{m.id}</span></button>)}</div>
+            </div>
+          </section>
         </aside>
 
         <main className="min-w-0 space-y-4">
@@ -302,6 +358,7 @@ export default function DevoraWorkspace() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
                       <span className="mono-brutal text-[10px] text-subtext">{route.tiers.length} tiers</span>
+                      <button onClick={() => void toggleRouteBackup(route)} title={route.use_backup ? 'Disable global backup for this route' : 'Enable global backup for this route'} className={`rounded border-2 border-line px-2.5 py-1.5 text-[10px] font-bold ${route.use_backup ? 'bg-primary/10 text-primary-text' : 'bg-muted text-subtext'}`}>BACKUP {route.use_backup ? 'ON' : 'OFF'}</button>
                       <button onClick={() => void toggleRoute(route)} title={route.is_active ? 'Pause route' : 'Activate route'} className={`rounded border-2 border-line px-2.5 py-1.5 text-[10px] font-bold ${route.is_active ? 'bg-[#3ddc97]/15 text-success-text' : 'bg-muted text-subtext'}`}>{route.is_active ? 'ACTIVE' : 'PAUSED'}</button>
                       <button onClick={() => openEdit(route)} className="rounded border-2 border-line px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-muted">Edit</button>
                       <button onClick={() => void deleteRoute(route)} aria-label={`Delete ${publicId}`} className="rounded border-2 border-line px-2.5 py-1.5 text-xs font-bold text-danger-text hover:bg-danger-text/10">Delete</button>
