@@ -40,6 +40,18 @@ function strategyLabel(value: string) {
   return 'Fallback'
 }
 
+async function readJson<T>(response: Response, endpoint: string): Promise<T> {
+  const contentType = response.headers.get('content-type') || 'unknown content type'
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new Error(`${endpoint} returned HTTP ${response.status} (${contentType}); expected JSON`)
+  }
+  const data = await response.json() as { error?: { message?: string }; message?: string }
+  if (!response.ok) {
+    throw new Error(`${endpoint} returned HTTP ${response.status}: ${data?.error?.message || data?.message || response.statusText}`)
+  }
+  return data as T
+}
+
 export default function DevoraWorkspace() {
   const [routes, setRoutes] = useState<ComboRoute[]>([])
   const [catalog, setCatalog] = useState<ModelCatalog>({})
@@ -72,14 +84,18 @@ export default function DevoraWorkspace() {
         apiFetch('/workspace-nodes?workspace=devora'),
         apiFetch('/workspace-backup'),
       ])
-      if (!routeResponse.ok || !modelResponse.ok || !nodeResponse.ok || !backupResponse.ok) throw new Error('Could not load Devora routes')
-      const [routeData, modelData, nodeData, backupData] = await Promise.all([routeResponse.json(), modelResponse.json(), nodeResponse.json(), backupResponse.json()])
+      const [routeData, modelData, nodeData, backupData] = await Promise.all([
+        readJson<ComboRoute[]>(routeResponse, '/combos?workspace=devora'),
+        readJson<ModelCatalog>(modelResponse, '/models/all'),
+        readJson<WorkspaceNode[]>(nodeResponse, '/workspace-nodes?workspace=devora'),
+        readJson<{ tiers?: string[] }>(backupResponse, '/workspace-backup'),
+      ])
       setRoutes(routeData)
       setCatalog(modelData)
       setWorkspaceNodes(nodeData)
       setBackupTiers(Array.isArray(backupData.tiers) ? backupData.tiers : [])
       setSelectedNode(current => {
-        const ids = (nodeData as WorkspaceNode[]).map(n => n.node).sort()
+        const ids = nodeData.map(n => n.node).sort()
         return current && ids.includes(current) ? current : ids[0] ?? null
       })
     } catch (e) {
@@ -125,8 +141,8 @@ export default function DevoraWorkspace() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ workspace: 'devora', node: clean }),
     })
-    const data = await response.json()
-    if (!response.ok || !data.ok) { setError(data.error || 'Could not create node'); return }
+    const data = await readJson<{ ok: boolean; error?: string }>(response, '/workspace-nodes')
+    if (!data.ok) { setError(data.error || 'Could not create node'); return }
     setSelectedNode(clean)
     setNodeDraft('')
     setCreatingNode(false)
@@ -136,8 +152,8 @@ export default function DevoraWorkspace() {
   const deleteSelectedNode = async () => {
     if (!selectedNode) return
     const response = await apiFetch(`/workspace-nodes/${encodeURIComponent(selectedNode)}?workspace=devora`, { method: 'DELETE' })
-    const data = await response.json()
-    if (!response.ok || !data.ok) { setError(data.error || 'Could not delete node'); return }
+    const data = await readJson<{ ok: boolean; error?: string }>(response, '/workspace-nodes')
+    if (!data.ok) { setError(data.error || 'Could not delete node'); return }
     setSelectedNode(null)
     await load()
   }
@@ -209,8 +225,8 @@ export default function DevoraWorkspace() {
           use_backup: editing?.use_backup ?? true,
         }),
       })
-      const data = await response.json()
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save model route')
+      const data = await readJson<{ ok: boolean; error?: string }>(response, editing ? `/combos/${editing.id}` : '/combos')
+      if (!data.ok) throw new Error(data.error || 'Could not save model route')
       setSelectedNode(cleanNode)
       resetDialog()
       await load()
@@ -229,8 +245,8 @@ export default function DevoraWorkspace() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tiers: next }),
       })
-      const data = await response.json()
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save backup models')
+      const data = await readJson<{ ok: boolean; tiers: string[]; error?: string }>(response, '/workspace-backup')
+      if (!data.ok) throw new Error(data.error || 'Could not save backup models')
       setBackupTiers(data.tiers)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save backup models')
@@ -255,8 +271,8 @@ export default function DevoraWorkspace() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: route.name, alias: route.alias, node: route.node, workspace: 'devora', strategy: route.strategy, tiers: route.tiers, use_backup: !route.use_backup }),
     })
-    const data = await response.json()
-    if (!response.ok || !data.ok) { setError(data.error || 'Could not update backup setting'); return }
+    const data = await readJson<{ ok: boolean; error?: string }>(response, `/combos/${route.id}`)
+    if (!data.ok) { setError(data.error || 'Could not update backup setting'); return }
     await load()
   }
 
